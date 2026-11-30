@@ -95,10 +95,13 @@ assert_equal "$(query "SELECT EXISTS (
 query 'UPDATE schema_migrations SET dirty = true' >/dev/null
 assert_equal "$(readiness)" 503 'Dirty database readiness'
 query 'UPDATE schema_migrations SET dirty = false' >/dev/null
-migration down 1
-assert_equal "$(readiness)" 503 'Readiness after numeric validation migration rollback'
-migration up 1
-assert_equal "$(readiness)" 200 'Readiness after numeric validation migration reapplies'
+# Migration 5 is the minimum supported by the runtime.
+migration goto 5
+assert_equal "$(readiness)" 200 'Readiness at the minimum supported schema'
+migration goto 4
+assert_equal "$(readiness)" 503 'Readiness below the minimum supported schema'
+migration up
+assert_equal "$(readiness)" 200 'Readiness after migrations reapply'
 migration down -all
 assert_equal "$(readiness)" 503 'Rolled-back database readiness'
 assert_equal "$(query "SELECT EXISTS (SELECT FROM pg_extension WHERE extname = 'pgcrypto')")" f 'Unused extension after rollback'

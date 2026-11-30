@@ -148,15 +148,15 @@ Owner ที่ระบุเป็นบทบาทที่ต้องย�
 <a id="t09"></a>
 ### [ ] T09 — ตรวจสิทธิ์และข้อมูลอ่อนไหว
 
-- ระยะ: ก่อนใช้ข้อมูลจริง | สถานะ: Proposed / Not started
-- Owner: Backend; ต้องยืนยันผู้รับผิดชอบก่อนเริ่ม
+- ระยะ: ก่อนใช้ข้อมูลจริง | สถานะ: Local checked; privacy/HTTPS/LINE acceptance pending
+- Owner: Ferris — current channel assignment, local only
 - ขึ้นต่อ: [T03](#t03), [T08](#t08)
 - SRS: [R11](SRS.md#r11), [R14](SRS.md#r14)
 - PRD: [§13](../rydo-doc/01_PRD.md#13-acceptance-criteria)
 - Backlog เดิม: RP-019; RP-046
 - เกณฑ์รับงาน: บัญชี A ใช้ id ของ B แล้วอ่าน/แก้ไม่ได้ทุก protected endpoint; private responses ไม่เข้า shared cache; log/analytics ไม่รั่ว token/ข้อมูลการเงิน
 - วิธีตรวจ/หลักฐานที่ต้องเก็บ: negative integration tests สองบัญชี; ตรวจ headers และ log จากข้อมูลทดสอบ; บันทึกผลตรวจ security
-- ผลจริง: ยังไม่มี | Revision/artifact: ยังไม่มี
+- ผลจริง: ดู [หลักฐาน local MVP](verification/mvp-local/REPORT.md); ไม่ใช่ผล pilot/T12 หรืออนุมัติ production | Revision: main ไม่มี commit, manifest ในรายงาน
 
 <a id="t10"></a>
 ### [ ] T10 — เชื่อมต้นแบบและตรวจพร้อมทดลอง
@@ -213,46 +213,46 @@ Owner ที่ระบุเป็นบทบาทที่ต้องย�
 <a id="t14"></a>
 ### [ ] T14 — Webhook และ durable inbox
 
-- ระยะ: MVP หลังอนุมัติ | สถานะ: Proposed / Not started
-- Owner: Backend; ต้องยืนยันผู้รับผิดชอบก่อนเริ่ม
+- ระยะ: MVP หลังอนุมัติ | สถานะ: Local checked; real LINE/review pending
+- Owner: Ferris — current channel assignment, local only
 - ขึ้นต่อ: [T12](#t12), [T02](#t02), [T03](#t03)
 - SRS: [R12](SRS.md#r12), [R11](SRS.md#r11)
 - PRD: [§7](../rydo-doc/01_PRD.md#7-core-user-journeys), [§13](../rydo-doc/01_PRD.md#13-acceptance-criteria)
 - Backlog เดิม: RP-035–037
 - เกณฑ์รับงาน: ตรวจลายเซ็น raw body ก่อนใช้ payload; events ซ้ำมี inbox เดียว; DB commit ก่อน 200; DB ล้มเหลวได้ 503
 - วิธีตรวจ/หลักฐานที่ต้องเก็บ: integration test signature ผิด/ถูก batch duplicates และ DB failure; ไม่เปิด route สาธารณะก่อนตรวจผ่าน
-- ผลจริง: ยังไม่มี | Revision/artifact: ยังไม่มี
+- ผลจริง: ดู [หลักฐาน local MVP](verification/mvp-local/REPORT.md); ไม่ใช่ผล pilot/T12 หรืออนุมัติ production | Revision: main ไม่มี commit, manifest ในรายงาน
 
 <a id="t15"></a>
 ### [ ] T15 — Relay worker และคำตอบ LINE
 
-- ระยะ: MVP หลังอนุมัติ | สถานะ: Proposed / Not started
-- Owner: Backend; ต้องยืนยันผู้รับผิดชอบก่อนเริ่ม
+- ระยะ: MVP หลังอนุมัติ | สถานะ: Local checked; real LINE/Rich Menu pending
+- Owner: Ferris — current channel assignment, local only
 - ขึ้นต่อ: [T14](#t14)
 - SRS: [R13](SRS.md#r13), [R11](SRS.md#r11)
 - PRD: [§13](../rydo-doc/01_PRD.md#13-acceptance-criteria)
 - Backlog เดิม: RP-038–040; RP-042
 - เกณฑ์รับงาน: กู้จาก Redis ล่ม/worker หยุดได้; claim/lease/retry มีขอบเขต; สี่คำสั่งตอบ help/ลิงก์ไม่มีจำนวนเงิน; หมดอายุไม่ push แทน
 - วิธีตรวจ/หลักฐานที่ต้องเก็บ: ทดสอบ duplicate delivery, lease expiry, retry exhaustion และ ambiguous reply; ความล้มเหลวข้อความไม่ undo financial save; Rich Menu เป็น dependency ของเจ้าของ LINE ไม่ใช่ BE แก้เอง
-- ผลจริง: ยังไม่มี | Revision/artifact: ยังไม่มี
+- ผลจริง: ดู [หลักฐาน local MVP](verification/mvp-local/REPORT.md); ไม่ใช่ผล pilot/T12 หรืออนุมัติ production | Revision: main ไม่มี commit, manifest ในรายงาน
 
 <a id="t16"></a>
 ### [ ] T16 — ปฏิบัติการและ recovery ของ MVP
 
-- ระยะ: MVP หลังอนุมัติ | สถานะ: Proposed / Not started
-- Owner: Backend; ต้องยืนยันผู้รับผิดชอบก่อนเริ่ม
+- ระยะ: MVP หลังอนุมัติ | สถานะ: Local checked; operational policy/alerting and deployment verification pending
+- Owner: Ferris — current channel assignment, local only
 - ขึ้นต่อ: [T12](#t12), [T15](#t15)
 - SRS: [R14](SRS.md#r14), [R11](SRS.md#r11)
 - PRD: [§13](../rydo-doc/01_PRD.md#13-acceptance-criteria)
 - Backlog เดิม: RP-047; ส่วน reliability จากสถาปัตยกรรม
 - เกณฑ์รับงาน: มี graceful shutdown, readiness, metrics/backlog/failed jobs และ backup-restore ที่ตรวจแล้ว; retention inbox/response และ privacy ตามนโยบายที่กำหนด
 - วิธีตรวจ/หลักฐานที่ต้องเก็บ: ทดสอบ restart/dependency failure/restore ด้วยข้อมูลสมมติ; ตรวจการล้าง reply token และ idempotency expiry ตามสเปก
-- ผลจริง: ยังไม่มี | Revision/artifact: ยังไม่มี
+- ผลจริง: ดู [หลักฐาน local MVP](verification/mvp-local/REPORT.md); ไม่ใช่ผล pilot/T12 หรืออนุมัติ production | Revision: main ไม่มี commit, manifest ในรายงาน
 
 <a id="t17"></a>
 ### [ ] T17 — ตรวจรับ Backend MVP ร่วมกับผู้เกี่ยวข้อง
 
-- ระยะ: MVP หลังอนุมัติ | สถานะ: Proposed / Not started
+- ระยะ: MVP หลังอนุมัติ | สถานะ: Local evidence only; joint/real-device acceptance pending
 - Owner: Backend ร่วมกับ FE/LINE และผู้ตรวจรับ
 - ขึ้นต่อ: [T13](#t13), [T15](#t15), [T16](#t16)
 - SRS: [R03](SRS.md#r03), [R06](SRS.md#r06), [R07](SRS.md#r07), [R08](SRS.md#r08), [R09](SRS.md#r09), [R10](SRS.md#r10), [R11](SRS.md#r11), [R12](SRS.md#r12), [R13](SRS.md#r13), [R14](SRS.md#r14), [R15](SRS.md#r15)
@@ -260,7 +260,7 @@ Owner ที่ระบุเป็นบทบาทที่ต้องย�
 - Backlog เดิม: RP-043–048 (ร่วม FE/LINE/pilot owner)
 - เกณฑ์รับงาน: หลักฐาน revision เดียวครอบคลุม API acceptance, security และ E2E LINE; Rich Menu RP-041 ส่งต่อเจ้าของ LINE; ช่องว่างต้องแสดง Not checked
 - วิธีตรวจ/หลักฐานที่ต้องเก็บ: รัน static/build/tests และ generated-code checks จริง; ส่งผล Passed/Failed/Not checked พร้อม revision; ไม่ถือเอกสารนี้เป็นอนุมัติ deploy
-- ผลจริง: ยังไม่มี | Revision/artifact: ยังไม่มี
+- ผลจริง: ดู [หลักฐาน local MVP](verification/mvp-local/REPORT.md); ไม่ใช่ผล pilot/T12 หรืออนุมัติ production | Revision: main ไม่มี commit, manifest ในรายงาน
 
 ## ตารางย้อนกลับจากข้อกำหนดสู่งาน
 

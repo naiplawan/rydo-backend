@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -271,6 +272,93 @@ func TestProfilesVehiclesAndOwnership(t *testing.T) {
 	}
 }
 
+func TestVehicleEstimateMigrationPreservesExistingRows(t *testing.T) {
+	ctx := t.Context()
+	tx, err := testDB.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+
+	execSQL := func(sql string) {
+		t.Helper()
+		if _, err := tx.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	migrate := func(direction string) {
+		t.Helper()
+		sql, err := os.ReadFile("../../db/migrations/000005_vehicle_estimate_provenance." + direction + ".sql")
+		if err != nil {
+			t.Fatal(err)
+		}
+		execSQL(string(sql))
+	}
+	checkLegacyRow := func() {
+		t.Helper()
+		var efficiency, price, reserve *bool
+		var costs string
+		err := tx.QueryRow(ctx, `SELECT km_per_liter_is_estimate, fuel_price_is_estimate, reserve_is_estimate,
+			concat_ws(',', km_per_liter, fuel_price_per_liter, maintenance_reserve_per_km)
+			FROM vehicles WHERE name = 'Migration test vehicle'`).Scan(&efficiency, &price, &reserve, &costs)
+		if err != nil || efficiency != nil || price != nil || reserve != nil || costs != "40.000,35.00,0.600" {
+			t.Fatalf("legacy costs or unknown flags changed: costs=%q flags=%v/%v/%v err=%v", costs, efficiency, price, reserve, err)
+		}
+	}
+	migrate("down")
+	execSQL(`WITH owner AS (INSERT INTO users(line_user_id) VALUES ('migration-test') RETURNING id)
+		INSERT INTO vehicles(user_id,name,km_per_liter,fuel_price_per_liter,maintenance_reserve_per_km)
+		SELECT id,'Migration test vehicle',40,35,0.6 FROM owner`)
+	migrate("up")
+	checkLegacyRow()
+	execSQL(`UPDATE vehicles SET km_per_liter_is_estimate = true, fuel_price_is_estimate = false
+		WHERE name = 'Migration test vehicle'`)
+	migrate("down")
+	migrate("up")
+	checkLegacyRow()
+}
+
+func TestVehicleEstimateProvenance(t *testing.T) {
+	f := setup(t)
+	a, _ := f.login("line-A")
+	b, _ := f.login("line-B")
+	const url = "/api/v1/vehicles"
+	const efficiency = "km_per_liter_is_estimate"
+	const price = "fuel_price_is_estimate"
+	const reserve = "reserve_is_estimate"
+	assertFlags := func(vehicle map[string]any, wantFlags map[string]any) {
+		t.Helper()
+		for field, expected := range wantFlags {
+			if got, exists := vehicle[field]; !exists || got != expected {
+				t.Fatalf("%s = %v (present: %t), want %v", field, got, exists, expected)
+			}
+		}
+	}
+
+	input := vehicleBody()
+	input[price], input[reserve] = true, false
+	created := data(want(t, f.request("POST", url, a, input, nil), 201))
+	flags := map[string]any{efficiency: nil, price: true, reserve: false}
+	assertFlags(created, flags)
+	list := want(t, f.request("GET", url, a, nil, nil), 200).body["data"].([]any)
+	assertFlags(list[0].(map[string]any), flags)
+
+	vehicleURL := url + "/" + created["id"].(string)
+	for _, invalid := range []any{"false", 0, nil} {
+		want(t, f.request("PATCH", vehicleURL, a, map[string]any{price: invalid}, nil), 422)
+	}
+	want(t, f.request("PATCH", vehicleURL, b, map[string]any{price: false}, nil), 404)
+	if list := want(t, f.request("GET", url, b, nil, nil), 200).body["data"].([]any); len(list) != 0 {
+		t.Fatal("vehicle exposed to another user")
+	}
+	assertFlags(data(want(t, f.request("PATCH", vehicleURL, a, map[string]any{"name": "Renamed"}, nil), 200)), flags)
+
+	flags[efficiency], flags[price] = true, false
+	assertFlags(data(want(t, f.request("PATCH", vehicleURL, a, map[string]any{efficiency: true, price: false}, nil), 200)), flags)
+	list = want(t, f.request("GET", url, a, nil, nil), 200).body["data"].([]any)
+	assertFlags(list[0].(map[string]any), flags)
+}
+
 func dayBody(vehicle string) map[string]any {
 	return map[string]any{"work_date": "2026-11-21", "vehicle_id": vehicle, "distance_km": "100.00", "working_hours": "8.00", "incomes": []any{map[string]any{"platform_code": "grab", "gross_income": "850.00"}}, "expenses": []any{map[string]any{"category": "parking", "amount": "30.00", "note": ""}}, "note": ""}
 }
@@ -325,7 +413,12 @@ func TestPreviewConfirmationReplayAndHistoricalSnapshot(t *testing.T) {
 	}
 	body["note"] = "changed"
 	want(t, f.request("POST", "/api/v1/sessions", a, body, headers), 409)
-	want(t, f.request("PATCH", "/api/v1/vehicles/"+v, a, map[string]any{"fuel_price_per_liter": "70.00"}, nil), 200)
+	want(t, f.request("PATCH", "/api/v1/vehicles/"+v, a, map[string]any{"fuel_price_per_liter": "70.00", "fuel_price_is_estimate": false}, nil), 200)
+	assertSummary(t, want(t, f.request("GET", "/api/v1/sessions/"+sid, a, nil, nil), 200), "672.50", "84.06")
+	report := data(want(t, f.request("GET", "/api/v1/reports/daily?date=2026-11-21", a, nil, nil), 200))
+	if report["estimated_net_profit"] != "672.50" || report["estimated_net_per_hour"] != "84.06" {
+		t.Fatalf("vehicle edit changed the historical daily report: %v", report)
+	}
 	patch := map[string]any{"working_hours": "4.00"}
 	ep := f.preview(a, "/api/v1/sessions/"+sid+"/preview", patch)
 	r = want(t, f.request("PATCH", "/api/v1/sessions/"+sid, a, patch, confirmHeaders(ep, "66666666-6666-4666-8666-666666666666")), 200)
@@ -588,4 +681,57 @@ func TestRejectsUnknownCompoundPropertyNames(t *testing.T) {
 	a, _ := f.login("line-A")
 	v := f.vehicle(a)
 	want(t, f.request("PATCH", "/api/v1/vehicles/"+v, a, map[string]any{"name km_per_liter": "ignored"}, nil), 422)
+}
+
+// Removing any ownership scope or logging a request body/credential breaks this audit.
+func TestMVPPrivacyAcrossAccountsAndLogs(t *testing.T) {
+	f := setup(t)
+	var logs bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+	defer slog.SetDefault(old)
+	a, _ := f.login("line-A")
+	b, _ := f.login("line-B")
+	v := f.vehicle(a)
+	body := dayBody(v)
+	body["note"] = "SENSITIVE_FINANCIAL_NOTE_987654"
+	p := f.preview(a, "/api/v1/sessions/preview", body)
+	saved := want(t, f.request("POST", "/api/v1/sessions", a, body, confirmHeaders(p, "77777777-7777-4777-8777-777777777777")), 201)
+	sid := data(saved)["id"].(string)
+	for _, request := range []struct {
+		method, path string
+		body         any
+	}{
+		{"GET", "/api/v1/sessions/" + sid, nil},
+		{"POST", "/api/v1/sessions/" + sid + "/preview", map[string]any{"note": "stolen"}},
+		{"PATCH", "/api/v1/sessions/" + sid, map[string]any{"note": "stolen"}},
+		{"DELETE", "/api/v1/sessions/" + sid, nil},
+		{"PATCH", "/api/v1/vehicles/" + v, map[string]any{"name": "stolen"}},
+	} {
+		want(t, f.request(request.method, request.path, b, request.body, confirmHeaders(p, "88888888-8888-4888-8888-888888888888")), 404)
+	}
+	history := want(t, f.request("GET", "/api/v1/sessions?from=2026-11-21&to=2026-11-21", b, nil, nil), 200)
+	if len(history.body["data"].([]any)) != 0 {
+		t.Fatal("history crosses users")
+	}
+	report := want(t, f.request("GET", "/api/v1/reports/daily?date=2026-11-21", b, nil, nil), 200)
+	if report.body["data"] != nil {
+		t.Fatal("report crosses users")
+	}
+	// A closed private pool forces the real error logger branch without changing shared DB state.
+	closed, e := pgxpool.New(context.Background(), testDB.Config().ConnString())
+	if e != nil {
+		t.Fatal(e)
+	}
+	closed.Close()
+	f.s.db = closed
+	want(t, f.request("POST", "/api/v1/auth/line", "", map[string]any{"id_token": "line-A"}, nil), 503)
+	if !strings.Contains(logs.String(), "pilot request failed") {
+		t.Fatal("error branch not exercised")
+	}
+	for _, secret := range []string{a, b, p, "SENSITIVE_FINANCIAL_NOTE_987654", "synthetic-line-A", "672.50", "850.00"} {
+		if strings.Contains(logs.String(), secret) {
+			t.Fatal("sensitive log")
+		}
+	}
 }

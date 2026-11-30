@@ -117,15 +117,23 @@ func (s *Server) platforms(c *gin.Context) error {
 }
 
 type Vehicle struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Efficiency string `json:"km_per_liter"`
-	Price      string `json:"fuel_price_per_liter"`
-	Reserve    string `json:"maintenance_reserve_per_km"`
-	Default    bool   `json:"is_default"`
+	ID                   string `json:"id"`
+	Name                 string `json:"name"`
+	Efficiency           string `json:"km_per_liter"`
+	Price                string `json:"fuel_price_per_liter"`
+	Reserve              string `json:"maintenance_reserve_per_km"`
+	Default              bool   `json:"is_default"`
+	EfficiencyIsEstimate *bool  `json:"km_per_liter_is_estimate"`
+	PriceIsEstimate      *bool  `json:"fuel_price_is_estimate"`
+	ReserveIsEstimate    *bool  `json:"reserve_is_estimate"`
 }
 
-const vehicleCols = `id::text,name,km_per_liter::text,fuel_price_per_liter::text,maintenance_reserve_per_km::text,is_default`
+const vehicleCols = `id::text,name,km_per_liter::text,fuel_price_per_liter::text,maintenance_reserve_per_km::text,is_default,km_per_liter_is_estimate,fuel_price_is_estimate,reserve_is_estimate`
+
+func (v *Vehicle) scan(row pgx.Row) error {
+	return row.Scan(&v.ID, &v.Name, &v.Efficiency, &v.Price, &v.Reserve, &v.Default,
+		&v.EfficiencyIsEstimate, &v.PriceIsEstimate, &v.ReserveIsEstimate)
+}
 
 func readVehicle(ctx context.Context, q queryer, user, vehicle string, lock bool) (Vehicle, error) {
 	var v Vehicle
@@ -138,7 +146,7 @@ func readVehicle(ctx context.Context, q queryer, user, vehicle string, lock bool
 	if lock {
 		sql += ` FOR UPDATE`
 	}
-	e := q.QueryRow(ctx, sql, args...).Scan(&v.ID, &v.Name, &v.Efficiency, &v.Price, &v.Reserve, &v.Default)
+	e := v.scan(q.QueryRow(ctx, sql, args...))
 	if errors.Is(e, pgx.ErrNoRows) {
 		e = missing()
 	}
@@ -180,6 +188,19 @@ func vehicleInput(m map[string]any, v Vehicle) (Vehicle, error) {
 			if !ok || !b {
 				return v, bad(k)
 			}
+		case "km_per_liter_is_estimate", "fuel_price_is_estimate", "reserve_is_estimate":
+			estimate, ok := x.(bool)
+			if !ok {
+				return v, bad(k)
+			}
+			switch k {
+			case "km_per_liter_is_estimate":
+				v.EfficiencyIsEstimate = &estimate
+			case "fuel_price_is_estimate":
+				v.PriceIsEstimate = &estimate
+			case "reserve_is_estimate":
+				v.ReserveIsEstimate = &estimate
+			}
 		case "name":
 			name, ok := x.(string)
 			if !ok || name == "" || !length(name, 100) {
@@ -208,7 +229,7 @@ func vehicleInput(m map[string]any, v Vehicle) (Vehicle, error) {
 	return v, nil
 }
 
-const vehicleKeys = "name km_per_liter fuel_price_per_liter maintenance_reserve_per_km is_default"
+const vehicleKeys = "name km_per_liter fuel_price_per_liter maintenance_reserve_per_km is_default km_per_liter_is_estimate fuel_price_is_estimate reserve_is_estimate"
 
 func (s *Server) createVehicle(c *gin.Context) error {
 	m, e := body(c, vehicleKeys, "name km_per_liter fuel_price_per_liter maintenance_reserve_per_km")
@@ -219,7 +240,10 @@ func (s *Server) createVehicle(c *gin.Context) error {
 	if e != nil {
 		return e
 	}
-	e = s.db.QueryRow(c.Request.Context(), `INSERT INTO vehicles(user_id,name,km_per_liter,fuel_price_per_liter,maintenance_reserve_per_km) VALUES($1,$2,$3,$4,$5) RETURNING `+vehicleCols, uid(c), v.Name, v.Efficiency, v.Price, v.Reserve).Scan(&v.ID, &v.Name, &v.Efficiency, &v.Price, &v.Reserve, &v.Default)
+	e = v.scan(s.db.QueryRow(c.Request.Context(), `INSERT INTO vehicles
+		(user_id,name,km_per_liter,fuel_price_per_liter,maintenance_reserve_per_km,km_per_liter_is_estimate,fuel_price_is_estimate,reserve_is_estimate)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING `+vehicleCols,
+		uid(c), v.Name, v.Efficiency, v.Price, v.Reserve, v.EfficiencyIsEstimate, v.PriceIsEstimate, v.ReserveIsEstimate))
 	if pgCode(e, "23505") {
 		return conflict("VEHICLE_EXISTS")
 	}
@@ -252,7 +276,11 @@ func (s *Server) patchVehicle(c *gin.Context) error {
 		if err != nil {
 			return err
 		}
-		return tx.QueryRow(c.Request.Context(), `UPDATE vehicles SET name=$3,km_per_liter=$4,fuel_price_per_liter=$5,maintenance_reserve_per_km=$6,updated_at=now() WHERE id=$1 AND user_id=$2 RETURNING `+vehicleCols, vid, uid(c), v.Name, v.Efficiency, v.Price, v.Reserve).Scan(&v.ID, &v.Name, &v.Efficiency, &v.Price, &v.Reserve, &v.Default)
+		return v.scan(tx.QueryRow(c.Request.Context(), `UPDATE vehicles SET
+			name=$3,km_per_liter=$4,fuel_price_per_liter=$5,maintenance_reserve_per_km=$6,
+			km_per_liter_is_estimate=$7,fuel_price_is_estimate=$8,reserve_is_estimate=$9,updated_at=now()
+			WHERE id=$1 AND user_id=$2 RETURNING `+vehicleCols,
+			vid, uid(c), v.Name, v.Efficiency, v.Price, v.Reserve, v.EfficiencyIsEstimate, v.PriceIsEstimate, v.ReserveIsEstimate))
 	})
 	if e != nil {
 		return e

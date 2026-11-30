@@ -131,3 +131,5 @@ uv run --with openapi-spec-validator==0.9.0 --with jsonschema==4.26.0 python con
 ตัวตรวจเคยหยุดเมื่อ main.go เปลี่ยน requiredSchemaVersion จาก2เป็น3 โดยงานอื่น พร้อม migration000003 กัน NaN
 อ่านไฟล์ใหม่แล้วสัญญาไม่เปลี่ยน จึงเก็บ hashแรกใน source-baseline.json และ hashหลังทบทวนใน [source-reviewed.json](source-reviewed.json)
 ตัวตรวจเทียบกับ hashหลังทบทวนและจะหยุดอีกหาก source เปลี่ยน ไม่อ้างว่า Ferris เป็นผู้แก้ foundation
+
+หลังนำ API pilot และ migration 000005 มาใช้ `source-reviewed.json` บันทึก hash ของ source ปัจจุบัน รวม migration ค่าประมาณรถ ตัวตรวจเทียบทุก path และ HTTP method ใน Swagger runtime กับสัญญา T01 และ `GET /health/live`, `GET /health/ready`
