@@ -119,8 +119,7 @@ assert (fuel, reserve, net, r(net / D(8)), r(net / D(100))) == tuple(map(D, ['87
 assert (r(D('6.725')), r(D('-6.725'))) == (D('6.73'), D('-6.73'))
 assert (r(D('702.50') / D('7.75')), r(D('702.50') / D(100))) == (D('90.65'), D('7.03'))
 
-# Source-only separation proof, including runtime schema hash captured before writing.
-backend = ROOT.parents[1]
+# Detect changes to the reviewed source files and runtime schema.
 baseline = json.loads((ROOT / 'source-reviewed.json').read_text())
 unchanged = []
 for relative, expected in baseline.items():
@@ -130,5 +129,8 @@ for relative, expected in baseline.items():
     assert current == expected, ('source changed: rebase review before accepting', relative)
     unchanged.append(relative)
 runtime = json.loads((backend / 'cmd/rydo-api/swagger/openapi.json').read_text())
-assert set(runtime['paths']) == {'/health/live', '/health/ready'}
+expected_runtime_methods = {path: set(methods) for path, methods in spec['paths'].items()}
+expected_runtime_methods.update({'/health/live': {'get'}, '/health/ready': {'get'}})
+runtime_methods = {path: set(methods) for path, methods in runtime['paths'].items()}
+assert runtime_methods == expected_runtime_methods, 'runtime Swagger paths or methods differ from T01 plus health'
 print(json.dumps({'openapi':'PASS 3.1.0 structure + local refs', 'operations':len(operations), 'schema_example_checks':checks, 'case_count':len(cases), 'source_json_parsed':len(source_examples), 'source_pilot_examples_validated':len(mapping), 'independent_decimal_checks':'PASS', 'unchanged_source_files':len(unchanged), 'runtime_schema_paths':list(runtime['paths']), 'runtime_api_tests':'NOT RUN; proposed contract only'}, indent=2))

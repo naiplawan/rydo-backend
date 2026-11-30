@@ -10,13 +10,14 @@ import (
 	"syscall"
 	"time"
 
+	"rydo-backend/internal/linebot"
 	"rydo-backend/internal/pilot"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const requiredSchemaVersion = 3
+const requiredSchemaVersion = 5
 
 func newRouter(checkReadiness func(context.Context) error, apis ...*pilot.Server) http.Handler {
 	router := gin.New()
@@ -73,6 +74,24 @@ func run(ctx context.Context, logger *slog.Logger) int {
 		return 1
 	}
 
+	var bot *linebot.Service
+	if os.Getenv("LINE_WEBHOOK_ENABLED") == "true" {
+		config, e := linebot.FromEnv()
+		if e != nil {
+			logger.Error("invalid LINE configuration")
+			return 1
+		}
+		bot, e = linebot.New(pool, config)
+		if e != nil {
+			logger.Error("invalid LINE configuration")
+			return 1
+		}
+	}
+	shutdownTimeout, e := linebot.DurationEnv("SHUTDOWN_TIMEOUT", 5*time.Second)
+	if e != nil {
+		logger.Error("invalid shutdown configuration")
+		return 1
+	}
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = os.Getenv("APP_PORT")
@@ -83,9 +102,9 @@ func run(ctx context.Context, logger *slog.Logger) int {
 	gin.SetMode(gin.ReleaseMode)
 	server := &http.Server{
 		Addr: ":" + port,
-		Handler: newRouter(func(ctx context.Context) error {
+		Handler: withWebhook(newRouter(func(ctx context.Context) error {
 			return checkSchema(ctx, pool)
-		}, api),
+		}, api), bot),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	stopped := make(chan error, 1)
@@ -100,7 +119,7 @@ func run(ctx context.Context, logger *slog.Logger) int {
 			return 1
 		}
 	case <-ctx.Done():
-		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		shutdown, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
 		if err := server.Shutdown(shutdown); err != nil {
 			logger.Error("HTTP shutdown failed", "error", err)

@@ -75,3 +75,13 @@ HTTP capture เป็นข้อมูลสมมติและลบ token 
 ห้ามลด Secure ของ cookie หรือเพิ่ม fake-login route เพื่อให้ผ่านการเชื่อมจริง
 วันที่และ vehicle ของรายการที่บันทึกแล้วยัง immutable; DELETE ไม่ใช่ workflow แก้วันที่
 มี workflow CI/CD สำหรับ GitHub Actions แล้ว ส่วน sqlc และ T09/T10 review/LINE readiness ยังต้องให้เจ้าของงานปิดตามแผนก่อนข้อมูลจริง
+
+## Local LINE MVP (T09, T14–T17)
+
+ดู [ขอบเขต ผลตรวจ และข้อค้าง](verification/mvp-local/REPORT.md). รัน `sh scripts/test-mvp-local.sh` เพื่อใช้ PostgreSQL และ Redis แยกพร้อม LINE HTTP จำลอง; ต้องมี Go, PostgreSQL tools, migrate, Docker และ image redis:7-alpine. ไม่อ่าน token หรือ DATABASE_URL จริง.
+
+API เปิด `POST /webhooks/line` เฉพาะ `LINE_WEBHOOK_ENABLED=true` และ config ใน `.env.example` ครบ. รัน migrations ของ revision ที่ deploy ก่อนตรวจ readiness. Worker ใช้ `go run ./cmd/rydo-worker` หรือ `/app/rydo-worker` ใน image; API ยังคงเป็น default command. Worker readiness ตรวจ DB schema และ Redis; API readiness ตรวจ DB เท่านั้นเพราะ inbox รับถาวรได้ระหว่าง Redis ล่ม. Worker health ผูก loopback เป็นค่าเริ่มต้น.
+
+Go + PostgreSQL ในเครื่องตอบ `200` สำหรับ webhook ที่มีลายเซ็นถูกต้องที่ `POST /webhooks/line` และ `404` สำหรับ `POST /api/v1/webhooks/line`. LINE ต้องเข้าผ่าน public HTTPS API ingress ส่วน LIFF ใช้ Next.js proxy สำหรับ app API ใต้ `/api/v1/*`. URL webhook ที่เสนอและรายการที่รอตรวจบน Railway อยู่ใน [คู่มือ deploy](DEPLOYMENT.md#line-webhook-and-worker).
+
+`LIFF_URL` เป็น `https://liff.line.me/<LIFF-ID>` ไม่มี query/fragment; command วันนี้เปิด `/today`, บันทึกเปิด `/record`, รายงานเปิด `/report` โดยข้อมูลการเงินยังต้อง authenticated ผ่าน LIFF. ไม่มี push fallback. Token ล้างเมื่อ terminal หรือหมด TTL; cleanup ทุกนาที. LINE_RETENTION ค่าเริ่มต้น 720 ชั่วโมงเก็บ terminal deduplication IDs; หลังล้าง tombstone เหตุการณ์เก่าอาจถูกยอมรับอีกครั้ง. เจ้าของระบบต้องอนุมัติ retention/alert thresholds และตั้ง monitoring/backup จริงก่อนเปิดใช้.

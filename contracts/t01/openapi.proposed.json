@@ -596,7 +596,10 @@
                       "km_per_liter": "40.000",
                       "fuel_price_per_liter": "35.00",
                       "maintenance_reserve_per_km": "0.600",
-                      "is_default": true
+                      "is_default": true,
+                      "km_per_liter_is_estimate": null,
+                      "fuel_price_is_estimate": null,
+                      "reserve_is_estimate": null
                     }
                   ]
                 }
@@ -662,7 +665,10 @@
                     "km_per_liter": "40.000",
                     "fuel_price_per_liter": "35.00",
                     "maintenance_reserve_per_km": "0.600",
-                    "is_default": true
+                    "is_default": true,
+                    "km_per_liter_is_estimate": null,
+                    "fuel_price_is_estimate": null,
+                    "reserve_is_estimate": null
                   }
                 }
               }
@@ -749,7 +755,10 @@
                     "km_per_liter": "40.000",
                     "fuel_price_per_liter": "36.00",
                     "maintenance_reserve_per_km": "0.600",
-                    "is_default": true
+                    "is_default": true,
+                    "km_per_liter_is_estimate": null,
+                    "fuel_price_is_estimate": null,
+                    "reserve_is_estimate": null
                   }
                 }
               }
@@ -1886,6 +1895,18 @@
             "type": "boolean",
             "const": true,
             "default": true
+          },
+          "km_per_liter_is_estimate": {
+            "type": "boolean",
+            "description": "Distance per liter provenance. True marks an estimate and false marks a rider-entered value. Omit when provenance is unknown."
+          },
+          "fuel_price_is_estimate": {
+            "type": "boolean",
+            "description": "Fuel price per liter provenance. True marks an estimate and false marks a rider-entered value. Omit when provenance is unknown."
+          },
+          "reserve_is_estimate": {
+            "type": "boolean",
+            "description": "Maintenance reserve per kilometer provenance. True marks an estimate and false marks a rider-entered value. Omit when provenance is unknown."
           }
         },
         "required": [
@@ -1917,6 +1938,18 @@
             "type": "boolean",
             "const": true,
             "default": true
+          },
+          "km_per_liter_is_estimate": {
+            "type": "boolean",
+            "description": "Distance per liter provenance. True marks an estimate and false marks a rider-entered value. Omit to retain the stored value."
+          },
+          "fuel_price_is_estimate": {
+            "type": "boolean",
+            "description": "Fuel price per liter provenance. True marks an estimate and false marks a rider-entered value. Omit to retain the stored value."
+          },
+          "reserve_is_estimate": {
+            "type": "boolean",
+            "description": "Maintenance reserve per kilometer provenance. True marks an estimate and false marks a rider-entered value. Omit to retain the stored value."
           }
         },
         "required": [],
@@ -1948,6 +1981,27 @@
             "type": "boolean",
             "const": true,
             "default": true
+          },
+          "km_per_liter_is_estimate": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Distance per liter provenance. True marks an estimate and false marks a rider-entered value. Null means provenance is unknown."
+          },
+          "fuel_price_is_estimate": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Fuel price per liter provenance. True marks an estimate and false marks a rider-entered value. Null means provenance is unknown."
+          },
+          "reserve_is_estimate": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Maintenance reserve per kilometer provenance. True marks an estimate and false marks a rider-entered value. Null means provenance is unknown."
           }
         },
         "required": [
@@ -1956,7 +2010,10 @@
           "km_per_liter",
           "fuel_price_per_liter",
           "maintenance_reserve_per_km",
-          "is_default"
+          "is_default",
+          "km_per_liter_is_estimate",
+          "fuel_price_is_estimate",
+          "reserve_is_estimate"
         ],
         "additionalProperties": false
       },

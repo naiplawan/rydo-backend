@@ -129,7 +129,10 @@
           "km_per_liter": "40.000",
           "fuel_price_per_liter": "35.00",
           "maintenance_reserve_per_km": "0.600",
-          "is_default": true
+          "is_default": true,
+          "km_per_liter_is_estimate": null,
+          "fuel_price_is_estimate": null,
+          "reserve_is_estimate": null
         }
       }
     },
@@ -145,7 +148,10 @@
             "km_per_liter": "40.000",
             "fuel_price_per_liter": "35.00",
             "maintenance_reserve_per_km": "0.600",
-            "is_default": true
+            "is_default": true,
+            "km_per_liter_is_estimate": null,
+            "fuel_price_is_estimate": null,
+            "reserve_is_estimate": null
           }
         ]
       }
